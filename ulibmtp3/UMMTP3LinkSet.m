@@ -912,6 +912,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     const uint8_t *data = pdu.bytes;
     NSUInteger maxlen   = pdu.length;
     int sls = label.sls;
+    
     @try
     {
         if(_logLevel <= UMLOG_DEBUG)
