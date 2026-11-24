@@ -23,6 +23,7 @@
 #import <ulibmtp3/UMMTP3InstanceRoutingTable.h>
 #import <ulibmtp3/UMMTP3PointCodeTranslationTable.h>
 #import <ulibmtp3/UMMTP3RoutingUpdateDb.h>
+#import <ulibmtp3/UMMTP3LogPacket.h>
 
 
 /*
@@ -912,6 +913,14 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     const uint8_t *data = pdu.bytes;
     NSUInteger maxlen   = pdu.length;
     int sls = label.sls;
+    UMMTP3LogPacket *packetLog;
+    
+    if(_mtp3.packetTracer)
+    {
+        UMMTP3LogPacket *packetLog = [[UMMTP3LogPacket alloc]init];
+        packetLog.linkset = [[UMASN1UTF8String alloc]initWithString:self.name];
+    }
+
     @try
     {
         if(_logLevel <= UMLOG_DEBUG)

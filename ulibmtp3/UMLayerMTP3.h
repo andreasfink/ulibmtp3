@@ -19,6 +19,8 @@
 #import <ulibmtp3/UMMTP3RoutePriority.h>
 #import <ulibmtp3/UMMTP3InstanceRoutingTable.h>
 #import <ulibmtp3/UMMTP3InstanceRoute.h>
+#import <ulibmtp3/UMMTP3PacketTracerProtocol.h>
+
 @class UMMTP3LinkSet;
 @class UMMTP3Link;
 @class UMMTP3PointCode;
@@ -96,6 +98,8 @@ typedef enum UMMTP3_Error
     UMThroughputCounter *_inboundThroughputBytes;
     UMThroughputCounter *_outboundThroughputBytes;
     UMM3UATcpRegistry   *_m3ua_tcp_registry;
+
+    id<UMMTP3PacketTracerProtocol>  _packetTracer;
 }
 
 @property(readwrite,strong)     UMThroughputCounter *inboundThroughputPackets;
@@ -127,6 +131,7 @@ typedef enum UMMTP3_Error
 @property (readwrite,strong,atomic) UMSynchronizedDictionary *propagatingPointcodes; /* key and value is NSNumber */
 @property (readonly,strong,atomic) UMMTP3RoutingUpdateDb           *routingUpdateDb;
 @property (readwrite,strong,atomic) UMM3UATcpRegistry   *m3ua_tcp_registry;
+@property (readwrite,strong,atomic) id<UMMTP3PacketTracerProtocol> packetTracer;
 
 - (UMLayerMTP3 *)initWithTaskQueueMulti:(UMTaskQueueMulti *)tq name:(NSString *)name;
 
