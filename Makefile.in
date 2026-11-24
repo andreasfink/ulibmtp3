@@ -54,7 +54,8 @@ install: ${SLIB} ${LIB} ${PKGCONFIGFILE}
 clean:
 	rm -f $(LIB) $(OFILES) ${SLIB}
 	rm -rf build/
-	
+	rm -f @PROJECT_NAME@/*.m.o @PROJECT_NAME@/*m.d
+
 .SUFFIXES: .m.o .o .m .c
 
 %.m.o:	%.m
