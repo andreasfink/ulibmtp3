@@ -1,0 +1,22 @@
+//
+//  UMMTP3LogPacket.def.h
+//  ulibmtp3
+//
+//  Created by Andreas Fink on 24.11.2026.
+//
+
+UMMTP3LogPacket ::= SEQUENCE
+{
+    instance            [1] UTF8String,
+    mtp3-instance       [2] UTF8String,
+    linkset             [3] UTF8String,
+    direction           [4] INTEGER,
+    opc                 [5] INTEGER,
+    dpc                 [6] INTEGER,
+    ni                  [7] INTEGER,
+    si                  [8] INTEGER,
+    priority            [9] INTEGER OPTIONAL,
+    packet-type         [10] UTF8String,
+    affected-pointcode  [11] INTEGER OPTIONAL,
+    payload             [12] OCTET STRING
+}

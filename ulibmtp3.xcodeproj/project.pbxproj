@@ -8,9 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		A60422A930B59E2D0028F87D /* UMMTP3LogPacket.m in Sources */ = {isa = PBXBuildFile; fileRef = A60422A830B59E2D0028F87D /* UMMTP3LogPacket.m */; };
-		A60422AA30B59E2D0028F87D /* UMMTP3LogPacket.h in Headers */ = {isa = PBXBuildFile; fileRef = A60422A730B59E2D0028F87D /* UMMTP3LogPacket.h */; };
+		A60422AA30B59E2D0028F87D /* UMMTP3LogPacket.h in Headers */ = {isa = PBXBuildFile; fileRef = A60422A730B59E2D0028F87D /* UMMTP3LogPacket.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		A60422AB30B59E2D0028F87D /* UMMTP3LogPacket.m in Sources */ = {isa = PBXBuildFile; fileRef = A60422A830B59E2D0028F87D /* UMMTP3LogPacket.m */; };
-		A60422AD30B59E450028F87D /* UMMTP3LogPacket.def.h in Headers */ = {isa = PBXBuildFile; fileRef = A60422AC30B59E450028F87D /* UMMTP3LogPacket.def.h */; };
+		A60422AD30B59E450028F87D /* UMMTP3LogPacket.asn1 in Headers */ = {isa = PBXBuildFile; fileRef = A60422AC30B59E450028F87D /* UMMTP3LogPacket.asn1 */; };
+		A60422AF30B5B8DC0028F87D /* UMMTP3PacketTracerProtocol.h in Headers */ = {isa = PBXBuildFile; fileRef = A60422AE30B5B8DC0028F87D /* UMMTP3PacketTracerProtocol.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		A604D11619B999AA0090FC94 /* ulibmtp3.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A604D0F919B999AA0090FC94 /* ulibmtp3.framework */; };
 		A604D11C19B999AA0090FC94 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A604D11A19B999AA0090FC94 /* InfoPlist.strings */; };
 		A604D11E19B999AA0090FC94 /* ulibmtp3Tests.m in Sources */ = {isa = PBXBuildFile; fileRef = A604D11D19B999AA0090FC94 /* ulibmtp3Tests.m */; };
@@ -270,7 +271,8 @@
 		A60342941EA9B22600706C21 /* UMMTP3PointcodeFilter.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = UMMTP3PointcodeFilter.m; sourceTree = "<group>"; };
 		A60422A730B59E2D0028F87D /* UMMTP3LogPacket.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UMMTP3LogPacket.h; sourceTree = "<group>"; };
 		A60422A830B59E2D0028F87D /* UMMTP3LogPacket.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UMMTP3LogPacket.m; sourceTree = "<group>"; };
-		A60422AC30B59E450028F87D /* UMMTP3LogPacket.def.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UMMTP3LogPacket.def.h; sourceTree = "<group>"; };
+		A60422AC30B59E450028F87D /* UMMTP3LogPacket.asn1 */ = {isa = PBXFileReference; lastKnownFileType = text; path = UMMTP3LogPacket.asn1; sourceTree = "<group>"; };
+		A60422AE30B5B8DC0028F87D /* UMMTP3PacketTracerProtocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UMMTP3PacketTracerProtocol.h; sourceTree = "<group>"; };
 		A604D0F919B999AA0090FC94 /* ulibmtp3.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = ulibmtp3.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		A604D10419B999AA0090FC94 /* ulibmtp3-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ulibmtp3-Info.plist"; sourceTree = "<group>"; };
 		A604D10619B999AA0090FC94 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -539,6 +541,7 @@
 				A643D6A03063A0C100F9798D /* UMLayerM2PA.h */,
 				A643D6A13063A0C100F9798D /* UMLayerM2PA.m */,
 				A643D6A23063A0C100F9798D /* UMLayerM2PAApplicationContextProtocol.h */,
+				A60422AE30B5B8DC0028F87D /* UMMTP3PacketTracerProtocol.h */,
 				A643D6A33063A0C100F9798D /* UMLayerM2PAStatus.h */,
 				A643D6A43063A0C100F9798D /* UMLayerM2PAUser.h */,
 				A643D6A53063A0C100F9798D /* UMLayerM2PAUser.m */,
@@ -637,10 +640,10 @@
 				A6B3761123FA6525007F6F20 /* UMMTP3InstanceRoute.m */,
 				A6B3761423FA6539007F6F20 /* UMMTP3InstanceRoutingTable.h */,
 				A6B3761523FA6539007F6F20 /* UMMTP3InstanceRoutingTable.m */,
+				A60422AC30B59E450028F87D /* UMMTP3LogPacket.asn1 */,
 				A60422A730B59E2D0028F87D /* UMMTP3LogPacket.h */,
-				A60422AC30B59E450028F87D /* UMMTP3LogPacket.def.h */,
-				A60A36E11A305DCF0090FC94 /* UMMTP3LinkSet.h */,
 				A60422A830B59E2D0028F87D /* UMMTP3LogPacket.m */,
+				A60A36E11A305DCF0090FC94 /* UMMTP3LinkSet.h */,
 				A60A36E21A305DCF0090FC94 /* UMMTP3LinkSet.m */,
 				A6D7826028ECD42A00A9A5BF /* UMMTP3LinkSetRoutingTable.h */,
 				A6D7826128ECD42A00A9A5BF /* UMMTP3LinkSetRoutingTable.m */,
@@ -783,6 +786,7 @@
 				A6F178EB21AF03B00084D972 /* UMMTP3Task_m2paSpeedLimitReachedCleared.h in Headers */,
 				A6F178CD21AF03B00084D972 /* UMM3UAStatus.h in Headers */,
 				A6F178DA21AF03B00084D972 /* UMMTP3PointCode.h in Headers */,
+				A60422AF30B5B8DC0028F87D /* UMMTP3PacketTracerProtocol.h in Headers */,
 				A6E8D01D2E49B81600E7E918 /* UMM3UATcpListener.h in Headers */,
 				A6AD89F321CD73F300F40945 /* UMMTP3TranslationTableMap.h in Headers */,
 				A6F178F221AF03B00084D972 /* UMSyntaxToken_Pointcode.h in Headers */,
@@ -864,7 +868,7 @@
 				A65270F825C33580007CF832 /* UMM3UAApplicationServerMode.h in Headers */,
 				A6F178EA21AF03B00084D972 /* UMMTP3Task_m2paSpeedLimitReached.h in Headers */,
 				A6F178CE21AF03B00084D972 /* UMM3UATrafficMode.h in Headers */,
-				A60422AD30B59E450028F87D /* UMMTP3LogPacket.def.h in Headers */,
+				A60422AD30B59E450028F87D /* UMMTP3LogPacket.asn1 in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
