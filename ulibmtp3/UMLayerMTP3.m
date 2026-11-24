@@ -1126,6 +1126,8 @@
                           ackRequest:NULL
                        correlationId:0
                              options:options];
+                
+
                     [_statisticDb addByteCount:(int)pdu.length
                                incomingLinkset:sourceLinkset
                                outgoingLinkset:linkset.name
@@ -1339,6 +1341,7 @@
                         mp:(int)mp
                linksetName:(NSString *)linksetName
                    linkset:(UMMTP3LinkSet *)linkset
+                       log:(UMMTP3LogPacket *)packetLog
 {
     if(linksetName.length == 0)
     {
@@ -1362,7 +1365,8 @@
                                       sls:sls
                                        mp:mp
                               linksetName:linksetName
-                                  linkset:linkset];
+                                  linkset:linkset
+                                      log:packetLog];
     
             [_statisticDb addByteCount:(int)data.length
                        incomingLinkset:linksetName
@@ -1383,7 +1387,8 @@
                                             sls:sls
                                              mp:mp
                                     linksetName:linksetName
-                                        linkset:linkset];
+                                        linkset:linkset
+                                            log:packetLog];
                 [linkset.prometheusMetrics.forwardRxCount increaseBy:1];
             }
             else
@@ -1403,6 +1408,7 @@
                                   mp:(int)mp
                          linksetName:(NSString *)linksetName
                             linkset:(UMMTP3LinkSet *)linkset
+                                log:(UMMTP3LogPacket *)packetLog
 {
     @autoreleasepool
     {
@@ -1457,7 +1463,7 @@
                                   mp:(int)mp
                          linksetName:(NSString *)linksetName
                              linkset:(UMMTP3LinkSet *)linkset
-
+                                log:(UMMTP3LogPacket *)packetLog
 {
     if(linksetName.length == 0)
     {
@@ -1490,7 +1496,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_TUP:
@@ -1506,7 +1513,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_ISUP:
@@ -1522,7 +1530,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_DUP_C:
@@ -1538,7 +1547,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
 
             }
                 break;
@@ -1555,7 +1565,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_RES_TESTING:
@@ -1571,7 +1582,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_BROADBAND_ISUP:
@@ -1587,7 +1599,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SAT_ISUP:
@@ -1603,7 +1616,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_B:
@@ -1619,7 +1633,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_C:
@@ -1635,7 +1650,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_D:
@@ -1651,7 +1667,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_E:
@@ -1667,7 +1684,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_F:
@@ -1683,7 +1701,8 @@
                                   sls:sls
                                    mp:mp
                           linksetName:linksetName
-                              linkset:linkset];
+                              linkset:linkset
+                                  log:packetLog];
             }
                 break;
         }
@@ -1698,6 +1717,7 @@
                      mp:(int)mp
             linksetName:(NSString *)linksetName
                 linkset:(UMMTP3LinkSet *)linkset
+                    log:(UMMTP3LogPacket *)packetLog
 {
     @autoreleasepool
     {

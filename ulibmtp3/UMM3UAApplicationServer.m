@@ -168,6 +168,19 @@ static const char *m3ua_param_name(uint16_t param_type)
     return p[ @(param_id)];
 }
 
+- (NSNumber *)getParamUInt32:(UMSynchronizedSortedDictionary *)p identifier:(uint16_t)param_id
+{
+    NSData *d = [self getParam:p identifier:param_id];
+    if(d.length != 4)
+    {
+        return NULL;
+    }
+    const uint8_t *b = (const uint8_t *)d.bytes;
+    uint32_t i = (b[0] << 24) | (b[1] << 16) | (b[2] << 8) || (b[3]);
+    return @(i);
+}
+
+
 - (NSString *)paramName:(uint16_t)param_id
 {
     return @(m3ua_param_name(param_id));
@@ -206,9 +219,9 @@ static const char *m3ua_param_name(uint16_t param_type)
     @autoreleasepool
     {
 
-        NSData *network_appearance;
+        NSNumber *network_appearance;
+        NSNumber *correlation_id;
         NSData *routing_context;
-        NSData *correlation_id;
         NSData *protocolData;
 
         int i;
@@ -232,8 +245,8 @@ static const char *m3ua_param_name(uint16_t param_type)
             return;
         }
 
-        network_appearance	= [self getParam:params identifier:M3UA_PARAM_NETWORK_APPEARANCE];
-        correlation_id		= [self getParam:params identifier:M3UA_PARAM_CORRELATION_ID];
+        network_appearance	= [self getParamUInt32:params identifier:M3UA_PARAM_NETWORK_APPEARANCE];
+        correlation_id		= [self getParamUInt32:params identifier:M3UA_PARAM_CORRELATION_ID];
         routing_context		= [self getParam:params identifier:M3UA_PARAM_ROUTING_CONTEXT];
 
         if(self.logLevel <= UMLOG_DEBUG)
@@ -1143,7 +1156,7 @@ static const char *m3ua_param_name(uint16_t param_type)
             mp:(int)mp
             si:(int)si
     ackRequest:(NSDictionary *)ackRequest
- correlationId:(uint32_t)correlation_id
+ correlationId:(NSNumber *)correlation_id
        options:(NSDictionary *)options
 {
     NSMutableDictionary *options2=NULL;
@@ -1185,6 +1198,22 @@ static const char *m3ua_param_name(uint16_t param_type)
               ackRequest:ackRequest
            correlationId:correlation_id
                  options:options2];
+            if(_mtp3.packetTracer)
+            {
+                UMMTP3LogPacket *packetLog = [[UMMTP3LogPacket alloc]init];
+                packetLog.mtp3_instance = [[UMASN1UTF8String alloc]initWithString:_mtp3.layerName];
+                packetLog.direction = [[UMASN1UTF8String alloc]initWithString:@"out"];
+                packetLog.linkset = [[UMASN1UTF8String alloc]initWithString:self.name];
+                packetLog.si = [[UMASN1Integer alloc]initWithValue:si];
+                packetLog.ni = [[UMASN1Integer alloc]initWithValue:ni];
+                packetLog.priority = [[UMASN1Integer alloc]initWithValue:mp];
+                packetLog.raw = [[UMASN1OctetString alloc]initWithValue:data];
+                if(correlation_id)
+                {
+                    packetLog.correlationId = [[UMASN1Integer alloc]initWithNumber:correlation_id];
+                }
+                [_mtp3.packetTracer tracePacket:packetLog];
+            }
         }
     }
 }

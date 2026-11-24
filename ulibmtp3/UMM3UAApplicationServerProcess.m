@@ -394,6 +394,18 @@ static const char *get_tcp_status_string(UMSocketStatus status)
     return 0;
 }
 
+- (NSNumber *)getNumberParam:(UMSynchronizedSortedDictionary *)p identifier:(uint16_t)param_id
+{
+    NSData *d = p[ @(param_id)];
+    const uint8_t *bytes = d.bytes;
+
+    if(d.length == 4)
+    {
+        uint32_t r = (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+        return @(r);
+    }
+    return NULL;
+}
 
 - (NSString *)paramName:(uint16_t)param_id
 {
@@ -673,9 +685,9 @@ static const char *get_tcp_status_string(UMSocketStatus status)
 
 - (void)processDATA:(UMSynchronizedSortedDictionary *)params
 {
-    NSData *network_appearance;
+    NSNumber *network_appearance;
+    NSNumber *correlation_id;
     NSData *routing_context;
-    NSData *correlation_id;
     NSData *protocolData;
     int i;
     int mp;
@@ -699,13 +711,9 @@ static const char *get_tcp_status_string(UMSocketStatus status)
     }
 
 
-    network_appearance	= [self getParam:params identifier:M3UA_PARAM_NETWORK_APPEARANCE];
-    correlation_id		= [self getParam:params identifier:M3UA_PARAM_CORRELATION_ID];
+    network_appearance	= [self getNumberParam:params identifier:M3UA_PARAM_NETWORK_APPEARANCE];
+    correlation_id		= [self getNumberParam:params identifier:M3UA_PARAM_CORRELATION_ID];
     routing_context		= [self getParam:params identifier:M3UA_PARAM_ROUTING_CONTEXT];
-
-#pragma unused(network_appearance)
-#pragma unused(correlation_id)
-#pragma unused(routing_context)
 
     if(self.logLevel <= UMLOG_DEBUG)
     {
@@ -1246,7 +1254,7 @@ static const char *get_tcp_status_string(UMSocketStatus status)
             mp:(int)mp
             si:(int)si
     ackRequest:(NSDictionary *)ackRequest
- correlationId:(uint32_t)correlation_id
+ correlationId:(NSNumber *)correlation_id
 {
     [self sendPdu:data
               label:label
@@ -1266,7 +1274,7 @@ static const char *get_tcp_status_string(UMSocketStatus status)
             mp:(int)mp
             si:(int)si
     ackRequest:(NSDictionary *)ackRequest
- correlationId:(uint32_t)correlation_id
+ correlationId:(NSNumber *)correlation_id
        options:(NSDictionary *)options
 {  
     UMMTP3Label *translatedLabel = [_as localToRemoteLabel:label];
@@ -1308,9 +1316,9 @@ static const char *get_tcp_status_string(UMSocketStatus status)
         pl[@(M3UA_PARAM_ROUTING_CONTEXT)] = _as.routingContext;
     }
     pl[@(M3UA_PARAM_PROTOCOL_DATA)] = pdu;
-    if(correlation_id!=0)
+    if(correlation_id)
     {
-    	pl[@(M3UA_PARAM_CORRELATION_ID)] = @(correlation_id);
+    	pl[@(M3UA_PARAM_CORRELATION_ID)] = correlation_id;
     }
     if(self.logLevel <= UMLOG_DEBUG)
     {

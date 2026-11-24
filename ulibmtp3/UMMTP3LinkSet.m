@@ -904,8 +904,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                     mp:(int)mp
                    slc:(int)slc
                   link:(UMMTP3Link *)link
-     networkAppearance:(NSData *)network_appearance
-         correlationId:(NSData *)correlation_id
+     networkAppearance:(NSNumber *)network_appearance
+         correlationId:(NSNumber *)correlation_id
         routingContext:(NSData *)routing_context
 
 {
@@ -918,7 +918,27 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     if(_mtp3.packetTracer)
     {
         UMMTP3LogPacket *packetLog = [[UMMTP3LogPacket alloc]init];
+        packetLog.mtp3_instance = [[UMASN1UTF8String alloc]initWithString:_mtp3.layerName];
+        packetLog.direction = [[UMASN1UTF8String alloc]initWithString:@"in"];
         packetLog.linkset = [[UMASN1UTF8String alloc]initWithString:self.name];
+        packetLog.si = [[UMASN1Integer alloc]initWithValue:(int64_t)si];
+        packetLog.ni = [[UMASN1Integer alloc]initWithValue:(int64_t)ni];
+        packetLog.priority = [[UMASN1Integer alloc]initWithValue:(int64_t)mp];
+        packetLog.slc = [[UMASN1Integer alloc]initWithValue:(int64_t)slc];
+        packetLog.sls = [[UMASN1Integer alloc]initWithValue:(int64_t)label.sls];
+        packetLog.raw = [[UMASN1OctetString alloc]initWithValue:pdu];
+        if(network_appearance)
+        {
+            packetLog.networkAppearance = [[UMASN1Integer alloc]initWithNumber:network_appearance];
+        }
+        if(correlation_id)
+        {
+            packetLog.correlationId = [[UMASN1Integer alloc]initWithNumber:correlation_id];
+        }
+        if(correlation_id)
+        {
+            packetLog.routingContext = [[UMASN1OctetString alloc]initWithValue:routing_context];
+        }
     }
 
     @try
@@ -939,9 +959,13 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 
         if((ni != self.networkIndicator) && (_overrideNetworkIndicator && _overrideNetworkIndicator.intValue != ni))
         {
-            self.lastError = [NSString stringWithFormat:@"NI received is %d but is expected to be %d",ni,self.networkIndicator];
+            NSString *e =[NSString stringWithFormat:@"NI received is %d but is expected to be %d",ni,self.networkIndicator];
+            self.lastError = e;
             [self.logFeed majorErrorText:self.lastError];
+            packetLog.error = [[UMASN1UTF8String alloc]initWithString:e];
+            [_mtp3.packetTracer tracePacket:packetLog];
             [self protocolViolation];
+            
             return;
         }
         if(link && (link.current_m2pa_status != M2PA_STATUS_IS))
@@ -949,7 +973,10 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
             /* All messages to another destination received at a signalling point whose MTP is restarting are discarded.*/
             if(![label.dpc isEqualToPointCode:_localPointCode])
             {
-                [self logMinorError:@"MTP_DECODE: no-relay-during-startup"];
+                NSString *e = @"MTP_DECODE: no-relay-during-startup";
+                [self logMinorError:e];
+                packetLog.error = [[UMASN1UTF8String alloc]initWithString:e];
+                [_mtp3.packetTracer tracePacket:packetLog];
                 [self protocolViolation];
                 return;
             }
@@ -961,19 +988,21 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
         switch(perm)
         {
             case UMMTP3TransitPermission_errorResult:
+            {                
                 @throw([NSException exceptionWithName:@"UMMTP3TransitPermission_errorResult"
                                                reason:e.description
                                              userInfo:@{
-                                                        @"sysmsg" : @"screening failed",
-                                                        @"func": @(__func__),
-                                                        @"line": @(__LINE__),
-                                                        @"file": @(__FILE__),
-                                                        @"obj":self,
-                                                        @"err":e,
-                                                        @"backtrace": UMBacktrace(NULL,0)
-                                                        }
-                        ]);
+                    @"sysmsg" : @"screening failed",
+                    @"func": @(__func__),
+                    @"line": @(__LINE__),
+                    @"file": @(__FILE__),
+                    @"obj":self,
+                    @"err":e,
+                    @"backtrace": UMBacktrace(NULL,0)
+                }
+                       ]);
                 break;
+            }
             case UMMTP3TransitPermission_explicitlyDenied:
             {
                 if(_logLevel <= UMLOG_DEBUG)
@@ -1026,6 +1055,12 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 {
                     case MTP3_ANSI_TESTING_SSLTM:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"ANSI_TESTING_SSLTM"];
+                        }
+                        [_mtp3.packetTracer tracePacket:packetLog];
+
                         int byte;
                         int slc2;
                         int len;
@@ -1068,11 +1103,16 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                         ni:ni
                                         mp:mp
                                        slc:slc2
-                                      link:link];
+                                      link:link
+                                       log:packetLog];
                     }
                         break;
                     case MTP3_ANSI_TESTING_SSLTA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"ANSI_TESTING_SSLTA"];
+                        }
 
                         int byte;
                         int slc2;
@@ -1090,8 +1130,14 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                         }
                         if(slc != slc2)
                         {
-                            [self logMajorError:@"MTP_DECODE: SSLTA SLC received is not matching the links configured SLC"];
+                            NSString *e = @"MTP_DECODE: SSLTA SLC received is not matching the links configured SLC";
+                            [self logMajorError:e];
                             [self protocolViolation];
+                            if(packetLog)
+                            {
+                                packetLog.error = [[UMASN1UTF8String alloc]initWithString:e];
+                            }
+
                         }
                         if ((idx+len)>maxlen)
                         {
@@ -1114,7 +1160,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                         ni:ni
                                         mp:mp
                                        slc:slc2
-                                      link:link];
+                                      link:link
+                                       log:packetLog];
 
                     }
                         break;
@@ -1149,6 +1196,11 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 {
                     case MTP3_TESTING_SLTM:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"SLTM"];
+                        }
+
                         int byte;
                         int slc2;
                         int len;
@@ -1165,8 +1217,14 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                         }
                         if(slc != slc2)
                         {
-                            [self logMajorError:@"SLTM: SLC received is not matching the links configured SLC"];
+                            NSString *e = @"SLTM: SLC received is not matching the links configured SLC";
+                            [self logMajorError:e];
                             [self protocolViolation];
+                            if(packetLog)
+                            {
+                                packetLog.error = [[UMASN1UTF8String alloc]initWithString:e];
+                            }
+
                         }
                         if ((idx+len)>maxlen)
                         {
@@ -1191,11 +1249,17 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                        ni:ni
                                        mp:mp
                                       slc:slc2
-                                     link:link];
+                                     link:link
+                                      log:packetLog];
                     }
                         break;
                     case MTP3_TESTING_SLTA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"SLTA"];
+                        }
+
                         int byte;
                         int slc2;
                         int len;
@@ -1212,7 +1276,12 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                         }
                         if(slc != slc2)
                         {
-                            [self logMajorError:@"SLTA SLC received is not matching the links configured SLC"];
+                            NSString *e = @"SLTA SLC received is not matching the links configured SLC";
+                            [self logMajorError:e];
+                            if(packetLog)
+                            {
+                                packetLog.error = [[UMASN1UTF8String alloc]initWithString:e];
+                            }
                             [self protocolViolation];
                         }
                         if ((idx+len)>maxlen)
@@ -1238,7 +1307,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                        ni:ni
                                        mp:mp
                                       slc:slc2
-                                     link:link];
+                                     link:link
+                                      log:packetLog];
 
                     }
                         break;
@@ -1274,6 +1344,11 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 {
                     case MTP3_MGMT_COO:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"COO"];
+                        }
+
                         int fsn = 0;
                         if(_variant == UMMTP3Variant_ANSI)
                         {
@@ -1290,11 +1365,16 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                             GRAB_BYTE(fsn,data,idx,maxlen); /* Forward sequence number of last accepted message signal unit (7 bits )*/
                             fsn = fsn & 0x7F;
                         }
-                        [self processCOO:label lastFSN:fsn ni:ni mp:mp slc:slc link:link];
+                        [self processCOO:label lastFSN:fsn ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_XCO:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"XCO"];
+                        }
+
                         int fsn = 0;
                         slc = label.sls;
                         int fsn1;
@@ -1304,11 +1384,16 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                         GRAB_BYTE(fsn2,data,idx,maxlen);
                         GRAB_BYTE(fsn3,data,idx,maxlen);
                         fsn = ((fsn3 << 16) | (fsn2 <<8) | (fsn1));
-                        [self processXCO:label lastFSN:fsn ni:ni mp:mp slc:slc link:link];
+                        [self processXCO:label lastFSN:fsn ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_XCA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"XCA"];
+                        }
+
                         int fsn;
                         slc = label.sls;
                         int fsn1;
@@ -1318,12 +1403,17 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                         GRAB_BYTE(fsn2,data,idx,maxlen);
                         GRAB_BYTE(fsn3,data,idx,maxlen);
                         fsn = (fsn1 << 16 | fsn2 <<8 | fsn3);
-                        [self processXCA:label lastFSN:fsn ni:ni mp:mp slc:slc link:link];
+                        [self processXCA:label lastFSN:fsn ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
 
                     case MTP3_MGMT_COA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"COA"];
+                        }
+
                         int fsn;
                         if(_variant == UMMTP3Variant_ANSI)
                         {
@@ -1340,12 +1430,17 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                             GRAB_BYTE(fsn,data,idx,maxlen);
                             fsn = fsn & 0x7F;
                         }
-                        [self processCOA:label lastFSN:fsn ni:ni mp:mp slc:slc link:link];
+                        [self processCOA:label lastFSN:fsn ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
 
                     case MTP3_MGMT_CBD:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"CBD"];
+                        }
+
                         int cbc;
                         if(_variant == UMMTP3Variant_ANSI)
                         {
@@ -1361,11 +1456,16 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                             slc = label.sls;
                             GRAB_BYTE(cbc,data,idx,maxlen);
                         }
-                        [self processCBD:label changeBackCode:cbc ni:ni mp:mp slc:slc link:link];
+                        [self processCBD:label changeBackCode:cbc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_CBA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"CBA"];
+                        }
+
                         int cbc;
                         if(_variant == UMMTP3Variant_ANSI)
                         {
@@ -1382,88 +1482,203 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 
                             GRAB_BYTE(cbc,data,idx,maxlen);
                         }
-                        [self processCBA:label changeBackCode:cbc ni:ni mp:mp slc:slc link:link];
+                        [self processCBA:label changeBackCode:cbc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_ECO:
-                        [self processECO:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"ECO"];
+                        }
+                        [self processECO:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_ECA:
-                        [self processECA:label ni:ni mp:mp slc:slc link:link];
+                        [self processECA:label ni:ni mp:mp slc:slc link:link log:packetLog];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"ECA"];
+                        }
                         break;
                     case MTP3_MGMT_RCT:
-                        [self processRCT:label ni:ni mp:mp slc:slc link:link];
+                        [self processRCT:label ni:ni mp:mp slc:slc link:link log:packetLog];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"RCT"];
+                        }
+
                         break;
                     case MTP3_MGMT_TFC: /* Transfer controlled */
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TFC"];
+                        }
+
                         int status;
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant status:&status maxlen:maxlen];
-                        [self processTFC:label destination:pc status:status ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
+                        [self processTFC:label destination:pc status:status ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_TFP: /* Transfer Prohibited */
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TFC"];
+                        }
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTFP:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
+                        [self processTFP:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_TFR: /* Transfer Restricted */
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TFR"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTFR:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
+                        [self processTFR:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_TFA: /* Transfer Allowed */
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TFA"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTFA:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
+                        [self processTFA:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_RST:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"RST"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
                         if(_logLevel < UMLOG_DEBUG)
                         {
                             [self.logFeed debugText:[NSString stringWithFormat:@"  H0/H1: [0x%02X] RST Signalling-route-set-test signal for prohibited destination",heading]];
                         }
-                        [self processRST:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processRST:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_RSR:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"RSR"];
+                        }
+                        
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant];
-                        [self processRSR:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
+                        [self processRSR:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_LIN:
-                        [self processLIN:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LIN"];
+                        }
+                        [self processLIN:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LUN:
-                        [self processLUN:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LUN"];
+                        }
+                        [self processLUN:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LIA:
-                        [self processLIA:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LIA"];
+                        }
+                        [self processLIA:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LUA:
-                        [self processLUA:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LUA"];
+                        }
+                        [self processLUA:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LID:
-                        [self processLID:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LID"];
+                        }
+                        [self processLID:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LFU:
-                        [self processLFU:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LFU"];
+                        }
+
+                        [self processLFU:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LLT:
-                        [self processLLT:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LLT"];
+                        }
+
+                        [self processLLT:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_LRT:
-                        [self processLRT:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"LRT"];
+                        }
+
+                        [self processLRT:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_TRA:
-                        [self processTRA:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TRA"];
+                        }
+                        [self processTRA:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_DLC:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"DLC"];
+                        }
+
                         int cic;
                         int slc2 = slc;
                         if(_variant == UMMTP3Variant_ANSI)
@@ -1487,21 +1702,46 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                             slc2 = byte0 & 0x03;
                         }
                         idx +=2;
-                        [self processDLC:label cic:cic ni:ni mp:mp slc:slc2 link:link];
+                        [self processDLC:label cic:cic ni:ni mp:mp slc:slc2 link:link log:packetLog];
                         break;
                     }
                     case MTP3_MGMT_CSS:
-                        [self processCSS:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"CSS"];
+                        }
+
+                        [self processCSS:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_CNS:
-                        [self processCNS:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"CNS"];
+                        }
+
+                        [self processCNS:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_CNP:
-                        [self processCNP:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"CNP"];
+                        }
+
+                        [self processCNP:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
                     case MTP3_MGMT_UPU:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"UPU"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant];
+                        if(packetLog)
+                        {
+                            packetLog.affectedPointcodes = [[UMASN1UTF8String alloc]initWithString:[NSString stringWithFormat:@"%d",pc.pc]];
+                        }
+
                         int field = data[idx++];
                         int upid = field & 0x0F;
                         int cause = (field >>4) & 0x0F;
@@ -1513,50 +1753,91 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       ni:(int)ni
                                       mp:(int)mp
                                      slc:(int)slc
-                                    link:link];
+                                    link:link
+                                     log:packetLog];
                     }
                         break;
 
                         /* ansi cases */
                     case MTP3_MGMT_TRW:
-                        [self processTRW:label ni:ni mp:mp slc:slc link:link];
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TRW"];
+                        }
+
+                        [self processTRW:label ni:ni mp:mp slc:slc link:link log:packetLog];
                         break;
 
                     case MTP3_MGMT_TCP:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TCP"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTCP:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processTCP:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_TCR:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TCR"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTCR:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processTCR:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_TCA:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"TCA"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processTCA:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processTCA:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
 
                     case MTP3_MGMT_RCP:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"RCP"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processRCP:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processRCP:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
 
                     case MTP3_MGMT_RCR:
                     {
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"RCR"];
+                        }
+
                         UMMTP3PointCode *pc = [[UMMTP3PointCode alloc]initWithBytes:data pos:&idx variant:_variant maxlen:maxlen];
-                        [self processRCR:label destination:pc ni:ni mp:mp slc:slc link:link];
+                        [self processRCR:label destination:pc ni:ni mp:mp slc:slc link:link log:packetLog];
                     }
                         break;
                     case MTP3_MGMT_UPA:
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"UPA"];
+                        }
+
                         break;
                     case MTP3_MGMT_UPT:
+                        if(packetLog)
+                        {
+                            packetLog.packetType = [[UMASN1UTF8String alloc]initWithString:@"UPT"];
+                        }
+
                         break;
                 }
             }
@@ -1580,13 +1861,15 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                     }
                 }
 
-                [_mtp3 processIncomingPdu:label data:pdu2
+                [_mtp3 processIncomingPdu:label
+                                     data:pdu2
                                userpartId:si
                                        ni:ni
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_TUP:
@@ -1604,7 +1887,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1623,7 +1907,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1642,7 +1927,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1661,7 +1947,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1680,7 +1967,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1699,7 +1987,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SAT_ISUP:
@@ -1717,7 +2006,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_B:
@@ -1735,7 +2025,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_C:
@@ -1753,7 +2044,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_D:
@@ -1771,7 +2063,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_E:
@@ -1789,7 +2082,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
             }
                 break;
             case MTP3_SERVICE_INDICATOR_SPARE_F:
@@ -1807,7 +2101,8 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                                       sls:sls
                                        mp:mp
                               linksetName:_name
-                                  linkset:self];
+                                  linkset:self
+                                      log:packetLog];
 
             }
                 break;
@@ -1827,20 +2122,23 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
         [s1 appendFormat:@"       SLS: %d\n",sls];
         [s1 appendFormat:@"       MP: %d\n",mp];
         [s1 appendFormat:@"      SLC: %d\n",slc];
-        if(network_appearance > 0)
+        if(network_appearance)
         {
-            [s1 appendFormat:@"      network_appearance: %@\n",network_appearance.hexString];
+            [s1 appendFormat:@"      network_appearance: %@\n",network_appearance];
         }
-        if(correlation_id.length > 0)
+        if(correlation_id)
         {
-            [s1 appendFormat:@"      correlation_id: %@\n",correlation_id.hexString];
+            [s1 appendFormat:@"      correlation_id: %@\n",correlation_id];
         }
-        if(routing_context.length > 0)
+        if(routing_context)
         {
             [s1 appendFormat:@"      routing_context: %@\n",routing_context.hexString];
         }
         NSLog(@"%@",s1);
         [self.logFeed majorErrorText:s1];
+        [self.logFeed majorErrorText:s1];
+        packetLog.error = [[UMASN1UTF8String alloc]initWithString:desc];
+        [_mtp3.packetTracer tracePacket:packetLog];
         return;
     }
 }
@@ -1864,6 +2162,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                  mp:(int)mp
                 slc:(int)slc
                link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
     if(link.current_m2pa_status == M2PA_STATUS_ALIGNED_READY)
     {
@@ -1905,6 +2204,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                  mp:(int)mp
                 slc:(int)slc
                link:(UMMTP3Link *)link
+                log:(UMMTP3LogPacket *)packetLog
 {
   	[link stopLinkTestAckTimer];
   	link.outstandingSLTA = 0;
@@ -1950,6 +2250,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                  mp:(int)mp
                 slc:(int)slc
                link:(UMMTP3Link *)link
+                 log:(UMMTP3LogPacket *)packetLog
 {
     [link stopLinkTestAckTimer];
     link.outstandingSSLTA = 0;
@@ -1983,6 +2284,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                   mp:(int)mp
                  slc:(int)slc
                 link:(UMMTP3Link *)link
+                 log:(UMMTP3LogPacket *)packetLog
 {
     [link stopLinkTestAckTimer];
     link.outstandingSSLTA = 0;
@@ -2020,7 +2322,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 
 
 /* Group CHM */
-- (void)processCOO:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCOO:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2056,7 +2358,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 
-- (void)processCOA:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCOA:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2076,6 +2378,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 mp:(int)mp
                slc:(int)slc
               link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
 
     if(_logLevel <=UMLOG_DEBUG)
@@ -2114,7 +2417,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     [self sendXCA:reverse_label lastFSN:fsn ni:ni mp:mp slc:slc link:link];
 }
 
-- (void)processXCA:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processXCA:(UMMTP3Label *)label lastFSN:(int)fsn ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2128,7 +2431,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processCBD:(UMMTP3Label *)label changeBackCode:(int)cbc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCBD:(UMMTP3Label *)label changeBackCode:(int)cbc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2163,7 +2466,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     [self sendCBA:[label reverseLabel] changeBackCode:cbc ni:ni mp:mp slc:slc link:link];
 }
 
-- (void)processCBA:(UMMTP3Label *)label changeBackCode:(int)cbc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCBA:(UMMTP3Label *)label changeBackCode:(int)cbc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2178,7 +2481,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 /* Group ECM */
-- (void)processECO:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processECO:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2191,7 +2494,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processECA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processECA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2206,7 +2509,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 /* Group FCM */
-- (void)processRCT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processRCT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2219,7 +2522,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processTFC:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc status:(int)status ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processTFC:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc status:(int)status ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
     NSString *reason = @"processTFC";
@@ -2303,6 +2606,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 mp:(int)mp
                slc:(int)slc
               link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
     NSString *reason = @"processTFP";
@@ -2366,6 +2670,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 mp:(int)mp
                slc:(int)slc
               link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
     NSString *reason = @"processTFR";
@@ -2444,6 +2749,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 mp:(int)mp
                slc:(int)slc
               link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
     NSString *reason = @"processTFA";
@@ -2502,7 +2808,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 /* Group RSM */
-- (void)processRST:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processRST:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
     if(_logLevel <=UMLOG_DEBUG)
@@ -2550,7 +2856,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processRSR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processRSR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2599,7 +2905,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 /* Group MIM */
-- (void)processLIN:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLIN:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2612,7 +2918,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processLUN:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLUN:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2626,7 +2932,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processLIA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLIA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2640,7 +2946,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processLUA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLUA:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2654,7 +2960,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processLID:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLID:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2668,7 +2974,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processLFU:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLFU:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2682,7 +2988,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processLLT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLLT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2695,7 +3001,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processLRT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processLRT:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2714,6 +3020,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
                 mp:(int)mp
                slc:(int)slc
               link:(UMMTP3Link *)link
+               log:(UMMTP3LogPacket *)packetLog
 {
     if(link.current_m2pa_status != M2PA_STATUS_IS)
     {
@@ -2784,7 +3091,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
  * mtp_lookup_rt() performs appropriate screening for TRW and TRA messages.
  */
 
-- (void)processTRW:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processTRW:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_variant != UMMTP3Variant_ANSI)
     {
@@ -2844,7 +3151,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
  *     point X if it is an adjacent point. (Broadcast Method).
  */
 
-- (void)processTCA:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processTCA:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2872,7 +3179,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 }
 
 
-- (void)processTCP:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processTCP:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2899,7 +3206,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processTCR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processTCR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2926,7 +3233,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processRCP:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processRCP:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2953,7 +3260,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
 }
 
-- (void)processRCR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processRCR:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -2984,7 +3291,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
 
 
 /* group DLM */
-- (void)processDLC:(UMMTP3Label *)label cic:(int)cic ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processDLC:(UMMTP3Label *)label cic:(int)cic ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -2999,7 +3306,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processCSS:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCSS:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -3013,7 +3320,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processCNS:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCNS:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -3027,7 +3334,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 
-- (void)processCNP:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processCNP:(UMMTP3Label *)label ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     if(_logLevel <=UMLOG_DEBUG)
     {
@@ -3042,7 +3349,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     
 }
 /* group UFC */
-- (void)processUPU:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc userpartId:(int)upid cause:(int)cause ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link
+- (void)processUPU:(UMMTP3Label *)label destination:(UMMTP3PointCode *)pc userpartId:(int)upid cause:(int)cause ni:(int)ni mp:(int)mp slc:(int)slc link:(UMMTP3Link *)link log:(UMMTP3LogPacket *)packetLog
 {
     UMMTP3PointCode *translatedPc = [self remoteToLocalPointcode:pc];
 
@@ -3371,6 +3678,19 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
     }
     [_speedometerTx increase];
     [_speedometerTxBytes increaseBy:(uint32_t)pdu.length];
+    
+    if(_mtp3.packetTracer)
+    {
+        UMMTP3LogPacket *packetLog = [[UMMTP3LogPacket alloc]init];
+        packetLog.mtp3_instance = [[UMASN1UTF8String alloc]initWithString:_mtp3.layerName];
+        packetLog.direction = [[UMASN1UTF8String alloc]initWithString:@"out"];
+        packetLog.linkset = [[UMASN1UTF8String alloc]initWithString:self.name];
+        packetLog.si = [[UMASN1Integer alloc]initWithValue:si];
+        packetLog.ni = [[UMASN1Integer alloc]initWithValue:ni];
+        packetLog.priority = [[UMASN1Integer alloc]initWithValue:mp];
+        packetLog.raw = [[UMASN1OctetString alloc]initWithValue:pdu];
+        [_mtp3.packetTracer tracePacket:packetLog];
+    }
     [link.m2pa dataFor:_mtp3 data:pdu ackRequest:ackRequest dpc:label.dpc.pc];
     [self updateTxStatisticSi:si headingCode:heading];
 }
@@ -3385,6 +3705,7 @@ UMMTP3TranslationTableMap   *_calling_ttmap_out;
  correlationId:(uint32_t)correlation_id
        options:(NSDictionary *)options
 {
+    
     if(_overrideNetworkIndicator)
     {
         ni = _overrideNetworkIndicator.intValue;

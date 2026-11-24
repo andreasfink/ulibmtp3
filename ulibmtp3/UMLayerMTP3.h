@@ -292,7 +292,8 @@ typedef enum UMMTP3_Error
                        sls:(int)sls
                         mp:(int)mp
                linksetName:(NSString *)linksetName
-                   linkset:(UMMTP3LinkSet *)linkset;
+                   linkset:(UMMTP3LinkSet *)linkset
+                       log:(UMMTP3LogPacket *)packetLog;
 
 
 - (void)processIncomingPduForward:(UMMTP3Label *)label
@@ -302,7 +303,8 @@ typedef enum UMMTP3_Error
                               sls:(int)sls
                                mp:(int)mp
                       linksetName:(NSString *)linksetName
-                          linkset:(UMMTP3LinkSet *)linkset;
+                          linkset:(UMMTP3LinkSet *)linkset
+                              log:(UMMTP3LogPacket *)packetLog;
 
 
 
@@ -313,7 +315,8 @@ typedef enum UMMTP3_Error
                             sls:(int)sls
                              mp:(int)mp
                     linksetName:(NSString *)linksetName
-                        linkset:(UMMTP3LinkSet *)linkset;
+                        linkset:(UMMTP3LinkSet *)linkset
+                            log:(UMMTP3LogPacket *)packetLog;
 
 - (void)processUserPart:(UMMTP3Label *)label
                    data:(NSData *)data
@@ -322,7 +325,8 @@ typedef enum UMMTP3_Error
                     sls:(int)sls
                      mp:(int)mp
             linksetName:(NSString *)linksetName
-                linkset:(UMMTP3LinkSet *)linkset;
+                linkset:(UMMTP3LinkSet *)linkset
+                    log:(UMMTP3LogPacket *)packetLog;
 
 
 
