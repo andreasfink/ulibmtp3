@@ -58,3 +58,6 @@
 #import <ulibmtp3/UMMTP3RoutingUpdateDb.h>
 #import <ulibmtp3/UMMTP3RoutingUpdateDbRecord.h>
 #import <ulibmtp3/ulibmtp3_version.h>
+#import <ulibmtp3/UMMTP3RpcMessageTypes.h>
+#import <ulibmtp3/UMRpcMessage_InsertMTP3Request.h>
+#import <ulibmtp3/UMRpcMessage_InsertMTP3Response.h>
